@@ -20,3 +20,27 @@ Implement this as --strategy 1 in your triangle_counting_parallel executable.
 Instead of creating a buffer and adding local_counts one by one, we can use the MPI_Reduce() API to directly obtain the aggregated result. Since we are summing up the local_count of the processes, use MPI_SUM as the reduction operator.
 
 Implement this as --strategy 2 in your triangle_counting_parallel executable.
+
+
+
+This assignment(5) is similiar to assignment 4, however other MPI methods are used. You do not have access to an MPI library, its ok to not test the code for 
+MPI funtionality, only sanity/syntax check suffices. please try to match these description as much as possible.
+
+
+
+please modify ./page_rank_parallel.cpp
+
+b) for ./page_rank_parallel.cpp, modify/add to the code based on these information:
+
+3. PageRank - Reduce and Scatter [25 points]
+Here, we will use MPI_Reduce() and MPI_Scatterv() for communication. In this strategy,
+
+The root process sums up the next_page_rank value for every vertex in the graph using MPI_Reduce().
+Then, the root process sends the aggregated next_page_rank value of each vertex to its appropriate process. For example, if vertex v is allocated to process P1, the aggregated next_page_rank[v] is sent only to P1.
+Implement this as --strategy 1 in your page_rank_parallel executable.
+
+4. PageRank - Direct Reduce [25 points]
+In the previous strategy, we summed up the next_page_rank value for each vertex on the root process and sent this aggregated value to the appropriate process. Instead, in this strategy,
+
+Each process sums up the next_page_rank value, for every vertex allocated to that process, using MPI_Reduce().
+Implement this as --strategy 2 in your page_rank_parallel executable.

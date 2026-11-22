@@ -1,5 +1,5 @@
 
-sbatch --wait ./quick_test_script.sh
+sbatch --wait ./triangle_sbatch_test_script.sh
 
 sleep 0.2
 echo "-------------------------"
