@@ -1,0 +1,11 @@
+#!/bin/bash
+#
+#SBATCH --cpus-per-task=1
+#SBATCH --nodes=1
+#SBATCH --ntasks=4
+#SBATCH --mem=10G
+#SBATCH --time=05:00
+#SBATCH --partition=slow
+
+
+srun ./page_rank_parallel --inputFile "testGraphConverted" --strategy=2 --nIterations=2

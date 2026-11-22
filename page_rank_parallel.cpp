@@ -1,5 +1,6 @@
 #include <iostream>
 #include <cstdio>
+#include <cinttypes>
 #include "core/utils.h"
 #include "core/graph.h"
 #include <mpi.h>
@@ -11,7 +12,7 @@
 #define PAGE_RANK(x) (15000 + (5 * x) / 6)
 #define CHANGE_IN_PAGE_RANK(x, y) std::abs(x - y)
 #define PAGERANK_MPI_TYPE MPI_INT64_T
-#define PR_FMT "%ld"
+#define PR_FMT "%" PRId64
 typedef int64_t PageRankType;
 #else
 #define INIT_PAGE_RANK 1.0
@@ -43,14 +44,6 @@ void pageRankParallel(Graph &g, uintV start_vertex, uintV end_vertex,
         }
     }
     total_edges_processed += edges_processed;
-}
-
-void addToNextPR(const PageRankType *source, PageRankType *pr_next, uintV n)
-{
-    for (uintV i = 0; i < n; ++i)
-    {
-        pr_next[i] += source[i];
-    }
 }
 
 // updates pr_curr with the accumulated pr_next's from all processes
@@ -96,7 +89,7 @@ int main(int argc, char *argv[])
     cxxopts::Options options("page_rank_push", "Calculate page_rank using serial and parallel execution");
     options.add_options("", {
                                 {"nIterations", "Maximum number of iterations", cxxopts::value<uint>()->default_value(DEFAULT_MAX_ITER)},
-                                {"strategy", "Strategy to be used", cxxopts::value<uint>()->default_value(DEFAULT_STRATEGY)},
+                                {"strategy", "Communication strategy: 1 = Reduce and Scatter, 2 = Direct Reduce", cxxopts::value<uint>()->default_value(DEFAULT_STRATEGY)},
                                 {"inputFile", "Input graph file path", cxxopts::value<std::string>()->default_value("/scratch/input_graphs/roadNet-CA")},
                             });
 
@@ -104,6 +97,14 @@ int main(int argc, char *argv[])
     uint strategy = cl_options["strategy"].as<uint>();
     uint max_iterations = cl_options["nIterations"].as<uint>();
     std::string input_file_path = cl_options["inputFile"].as<std::string>();
+
+    if (strategy != 1 && strategy != 2)
+    {
+        if (world_rank == 0)
+            std::fprintf(stderr, "Errrrrorrr !!!!!!!!!! strategy!\n");
+        MPI_Finalize();
+        return 1;
+    }
 
     if (world_rank == 0)
     {
@@ -132,7 +133,9 @@ int main(int argc, char *argv[])
     uintV m = g.m_;
     PageRankType *pr_curr = new PageRankType[n];
     PageRankType *pr_next = new PageRankType[n];
-    PageRankType *phase1_receive_buffer = world_rank == 0 ? new PageRankType[n] : nullptr;
+    PageRankType *reduced_pr = strategy == 1 && world_rank == 0 ? new PageRankType[n] : nullptr;
+    std::vector<int> vertex_counts(P);
+    std::vector<int> displacements(P); //using int vectors for these 2 cause we need to pass them as parameters to reduce n scatter...
 
     uintV *start_indexes = new uintV[P];
     uintV *end_indexes = new uintV[P];
@@ -191,6 +194,8 @@ int main(int argc, char *argv[])
         start_indexes[i] = start_vertex;
         end_indexes[i] = end_vertex;
         edge_counts[i] = edge_count;
+        vertex_counts[i] = end_vertex - start_vertex;
+        displacements[i] = start_vertex;
         // we want the loop to continue if it's root so we get all details about all processes
     }
 
@@ -223,83 +228,35 @@ int main(int argc, char *argv[])
         pageRankParallel(g, start_indexes[world_rank], end_indexes[world_rank],
                          pr_curr, pr_next, total_edges_processed);
 
-        // now send pr_next to ROOT
-        // tag 77, phase 1 next_pr
-        if (world_rank != 0)
+        communication_timer.start();
+        if (strategy == 1)
         {
-            communication_timer.start(); // non root
-            MPI_Send(
-                /* data         = */ pr_next,
-                /* count        = */ n,
-                /* datatype     = */ PAGERANK_MPI_TYPE,
-                /* destination  = */ 0,
-                /* tag          = */ 77,
-                /* communicator = */ MPI_COMM_WORLD);
-            communication_time += communication_timer.stop(); // non root
+            // Sum all vertex contributions on rank 0 in a separate buffer.
+            MPI_Reduce(pr_next, reduced_pr, n, PAGERANK_MPI_TYPE,
+                       MPI_SUM, 0, MPI_COMM_WORLD);
+
+            // Each process receives only the vertices it owns. Separate send
+            // and receive buffers also avoid aliasing on rank 0.
+            MPI_Scatterv(reduced_pr, vertex_counts.data(), displacements.data(),
+                         PAGERANK_MPI_TYPE, pr_next + start_indexes[world_rank],
+                         vertex_counts[world_rank], PAGERANK_MPI_TYPE,
+                         0, MPI_COMM_WORLD);
         }
         else
         {
-            // ROOT receives all contributions to next_pr
-            for (int j = 1; j < P; j++)
+            // All processes call the same reductions in owner order. Each
+            // owner receives the sum directly for its own vertex range.
+            for (int owner = 0; owner < P; ++owner)
             {
-                communication_timer.start(); // root
-                MPI_Recv(
-                    /* data         = */ phase1_receive_buffer,
-                    /* count        = */ n,
-                    /* datatype     = */ PAGERANK_MPI_TYPE,
-                    /* source       = */ j,
-                    /* tag          = */ 77,
-                    /* communicator = */ MPI_COMM_WORLD,
-                    /* status       = */ MPI_STATUS_IGNORE);
-                // receive and aggrigate
-
-                addToNextPR(phase1_receive_buffer, pr_next, n);
-                communication_time += communication_timer.stop(); // root
-
-                // printf("ROOT#%d received a next_pr from pid #%d.\n",world_rank, j);
+                PageRankType *segment = pr_next + start_indexes[owner];
+                // The owner already has its contribution in the receive buffer.
+                // Ranges are disjoint, so this cannot affect later reductions.
+                MPI_Reduce(world_rank == owner ? MPI_IN_PLACE : segment,
+                           segment, vertex_counts[owner], PAGERANK_MPI_TYPE,
+                           MPI_SUM, owner, MPI_COMM_WORLD);
             }
         }
-        // Matching blocking sends and receives synchronize the two phases.
-
-        //--------------------------------------------------------------------------------
-
-        // now split the next_pr of ROOT and send chunks to other processes
-        if (world_rank != 0)
-        {
-            // wait on receive from ROOT
-            communication_timer.start(); // non root
-            uintV phase1_receive_size = end_indexes[world_rank] - start_indexes[world_rank];
-            // use tag 777 to receive chunk from ROOT
-            MPI_Recv(
-                /* data         = */ pr_next + start_indexes[world_rank],
-                /* count        = */ phase1_receive_size,
-                /* datatype     = */ PAGERANK_MPI_TYPE,
-                /* source       = */ 0,
-                /* tag          = */ 777,
-                /* communicator = */ MPI_COMM_WORLD,
-                /* status       = */ MPI_STATUS_IGNORE);
-            communication_time += communication_timer.stop(); // non root
-            // now the NON-ROOT process has an updated pr_next
-        }
-        else
-        {
-            // ROOT splits next_pr into chunks
-            communication_timer.start(); // root
-            uintV phase1_send_chunk_size;
-            for (int n = 1; n < P; n++)
-            {
-                phase1_send_chunk_size = end_indexes[n] - start_indexes[n];
-
-                MPI_Send(
-                    /* data         = */ pr_next + start_indexes[n],
-                    /* count        = */ phase1_send_chunk_size,
-                    /* datatype     = */ PAGERANK_MPI_TYPE,
-                    /* destination  = */ n,
-                    /* tag          = */ 777,
-                    /* communicator = */ MPI_COMM_WORLD);
-            }
-            communication_time += communication_timer.stop();
-        }
+        communication_time += communication_timer.stop();
 
         // section: now calcualte new pr_curr's for all processes:
         calculate_pr_curr(pr_curr, pr_next, start_indexes[world_rank], end_indexes[world_rank]);
@@ -312,9 +269,8 @@ int main(int argc, char *argv[])
     PageRankType local_sum = sum_pr_curr(pr_curr, start_indexes[world_rank], end_indexes[world_rank]);
 
     // at thit point we have the local sums for all PROCESSES
-    PageRankType rank_list[P];
-    double comm_times[P];
-    uintV edges_count_list[P];
+    std::vector<double> comm_times(P);
+    std::vector<uintV> edges_count_list(P);
     PageRankType total_rank = 0;
 
     if (world_rank == 0)
@@ -394,7 +350,6 @@ int main(int argc, char *argv[])
 
             total_rank += tmp_rank;
             if(j < P){
-                rank_list[j] = tmp_rank;
                 edges_count_list[j] = tmp_edges;
                 comm_times[j] = tmp_time;
             }
@@ -422,7 +377,7 @@ int main(int argc, char *argv[])
    
     delete[] pr_curr;
     delete[] pr_next;
-    delete[] phase1_receive_buffer;
+    delete[] reduced_pr;
     delete[] start_indexes;
     delete[] end_indexes;
     delete[] edge_counts;
