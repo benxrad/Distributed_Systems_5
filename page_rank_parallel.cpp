@@ -252,7 +252,7 @@ int main(int argc, char *argv[])
         }
         else
         {
-            // All processes call the same reductions in owner order to avoido deadlocks. Each
+            // alll processes call the same reductions in owner order to avoido deadlocks. Each
             // owner receives the sum directly for its own vertex range
 
             for (int owner = 0; owner < P; ++owner)
@@ -273,14 +273,14 @@ int main(int argc, char *argv[])
         calculate_pr_curr(pr_curr, pr_next, start_indexes[world_rank], end_indexes[world_rank]);
     }
 
-    // Only the local PageRank sums are communicated for final reporting.
+    // onyl local pagerank sums are communicated for final reporting
     PageRankType local_sum = sum_pr_curr(pr_curr, start_indexes[world_rank], end_indexes[world_rank]);
     PageRankType total_rank = 0;
     MPI_Reduce(&local_sum, &total_rank, 1, PAGERANK_MPI_TYPE,
                MPI_SUM, 0, MPI_COMM_WORLD);
     const double total_time = total_timer.stop();
 
-    // Every process prints its own statistics, including rank 0.
+    //each process prints its own statistics, including rank 0
     std::printf("%d, %llu, %.6f\n", world_rank,
                 static_cast<unsigned long long>(total_edges_processed), communication_time);
     std::fflush(stdout);
