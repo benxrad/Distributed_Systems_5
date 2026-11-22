@@ -1,0 +1,22 @@
+
+This assignment(5) is similiar to assignment 4, however other MPI methods are used. You do not have access to an MPI library, its ok to not test the code for 
+MPI funtionality, only sanity/syntax check suffices. please try to match these description as much as possible.
+
+
+
+please modify ./page_rank_parallel.cpp and ./triangle_counting_parallel.cpp to match the descriptins listed below:
+
+
+a) for ./triangle_counting_parallel.cpp, modify/add to the code based on these information:
+
+1. Triangle Counting - Gather [20 points]
+Here, we will use MPI_Gather() to get local_counts from all the processes.
+
+Create a buffer of size P on the root process and use this buffer to gather information from all processes (use MPI_Gather()).
+Sum up the entries of the buffer to get the final triangle count.
+Implement this as --strategy 1 in your triangle_counting_parallel executable.
+
+2. Triangle Counting - Reduce [15 points]
+Instead of creating a buffer and adding local_counts one by one, we can use the MPI_Reduce() API to directly obtain the aggregated result. Since we are summing up the local_count of the processes, use MPI_SUM as the reduction operator.
+
+Implement this as --strategy 2 in your triangle_counting_parallel executable.

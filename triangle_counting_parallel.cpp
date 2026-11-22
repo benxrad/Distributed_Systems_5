@@ -1,5 +1,6 @@
 #include <iostream>
 #include <cstdio>
+#include <vector>
 #include "core/utils.h"
 #include "core/graph.h"
 #include <mpi.h>
@@ -105,15 +106,23 @@ int main(int argc, char *argv[])
 
   // printf("Hello world from processor %s, rank %d out of %d processors\n",processor_name, world_rank, world_size);
 
-  cxxopts::Options options("triangle_counting_serial", "Count the number of triangles using serial and parallel execution");
+  cxxopts::Options options("triangle_counting_parallel", "Count the number of triangles using parallel execution");
   options.add_options("custom", {
-                                    {"strategy", "Strategy to be used", cxxopts::value<uint>()->default_value(DEFAULT_STRATEGY)},
+                                    {"strategy", "Communication strategy: 1 = Gather, 2 = Reduce", cxxopts::value<uint>()->default_value(DEFAULT_STRATEGY)},
                                     {"inputFile", "Input graph file path", cxxopts::value<std::string>()->default_value("/scratch/input_graphs/roadNet-CA")},
                                 });
 
   auto cl_options = options.parse(argc, argv);
   uint strategy = cl_options["strategy"].as<uint>();
   std::string input_file_path = cl_options["inputFile"].as<std::string>();
+
+  if (strategy != 1 && strategy != 2)
+  {
+    if (world_rank == 0)
+      std::fprintf(stderr, "Errrrrror!!!!!!!!!!!!!\n");
+    MPI_Finalize();
+    return 1;
+  }
 
   // Get the world size and print it out here
   // std::printf("World size : %d\n", world_size);
@@ -189,25 +198,39 @@ int main(int argc, char *argv[])
 
   timer communication_timer;
   double communication_time = 0.0;
-  long total_triangles = triangle_count;
+  long total_triangles = 0;
 
-  if (world_rank != 0)
+  if (strategy == 1)
   {
+    // onlly the root needs a receive buffer, with one count per process.
+    std::vector<long> local_counts(world_rank == 0 ? P : 0); // if root, we needa p array, if not we cool 
     communication_timer.start();
-    MPI_Send(&triangle_count, 1, MPI_LONG, 0, 77, MPI_COMM_WORLD);
+    // .data
+    /*
+    int MPI_Gather(const void *sendbuf, int sendcount, MPI_Datatype sendtype,
+    void *recvbuf, int recvcount, MPI_Datatype recvtype, int root,
+    MPI_Comm comm)
+    
+    */
+   // vector.data returns a pointer, cool!
+    MPI_Gather(&triangle_count, 1, MPI_LONG, world_rank == 0 ? local_counts.data() : nullptr,
+               1, MPI_LONG, 0, MPI_COMM_WORLD);
     communication_time = communication_timer.stop();
+
+    if (world_rank == 0)
+    {
+      for (long local_count : local_counts)
+        total_triangles += local_count;
+    }
   }
   else
   {
-    for (int i = 1; i < P; ++i)
-    {
-      long received_triangles = 0;
-      communication_timer.start();
-      MPI_Recv(&received_triangles, 1, MPI_LONG, i, 77,
-               MPI_COMM_WORLD, MPI_STATUS_IGNORE);
-      communication_time += communication_timer.stop();
-      total_triangles += received_triangles;
-    }
+    //strategy 2, just use reduce,
+    // MPI_Reduce(sendbuf, recvbuf, count, datatype, op, root, comm, ierror)
+    communication_timer.start();
+    MPI_Reduce(&triangle_count, &total_triangles, 1, MPI_LONG,
+               MPI_SUM, 0, MPI_COMM_WORLD);
+    communication_time = communication_timer.stop();
   }
 
   // Each process reports its own statistics; only triangle counts are sent.
