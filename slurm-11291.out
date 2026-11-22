@@ -1,0 +1,11 @@
+Using INT
+World size : 4
+Communication strategy : 1
+Iterations : 2
+rank, num_edges, communication_time
+0, 2, 0.000081
+1, 4, 0.000501
+2, 2, 0.000203
+3, 4, 0.000149
+Sum of page rank : 499718
+Time taken (in seconds) : 0.000084

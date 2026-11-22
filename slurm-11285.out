@@ -1,0 +1,25 @@
+Evaluating /home/nsa163/assignments/CMPT431_A4/triangle_counting_parallel
+Using 4 workers
+Executing Testcase 1
+Evaluating strategy 1
+srun -n 4 /home/nsa163/assignments/CMPT431_A4/triangle_counting_parallel --strategy 1 --inputFile /scratch/input_graphs/lj
+Test case 1 exited with exit code : 0
+Evaluating Test case 1...
+Validation successful
+Your parallel execution time, T : 24.32306 seconds
+Expected parallel execution time, T_expected : 30.0 seconds
+Ideally, T should be equal to (or less than) T_expected
+Evaluation successful
+Evaluation script exited with exit code : 0
+Using 4 workers
+Executing Testcase 2
+Evaluating strategy 1
+srun -n 4 /home/nsa163/assignments/CMPT431_A4/triangle_counting_parallel --strategy 1 --inputFile /scratch/input_graphs/test_25M_50M
+Test case 2 exited with exit code : 0
+Evaluating Test case 2...
+Validation successful
+Your parallel execution time, T : 2.24131 seconds
+Expected parallel execution time, T_expected : 6.0 seconds
+Ideally, T should be equal to (or less than) T_expected
+Evaluation successful
+Evaluation script exited with exit code : 0

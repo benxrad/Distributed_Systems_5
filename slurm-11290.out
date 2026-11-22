@@ -1,0 +1,29 @@
+Evaluating /home/nsa163/assignments/CMPT431_A4/page_rank_parallel
+Executing Testcase 1
+Using 4 processes
+
+Evaluating strategy 1
+srun -n 4 /home/nsa163/assignments/CMPT431_A4/page_rank_parallel --strategy 1 --nIterations 20 --inputFile /scratch/input_graphs/lj
+Test case 1 exited with exit code : 0
+Evaluating Test case 1...
+Validation successful
+Using INT
+Your parallel execution time, T : 6.944685 seconds
+Expected parallel execution time, T_expected : 16.0 seconds
+Ideally, T should be equal to (or less than) T_expected
+Evaluation successful
+Evaluation script exited with exit code : 0
+Executing Testcase 2
+Using 4 processes
+
+Evaluating strategy 1
+srun -n 4 /home/nsa163/assignments/CMPT431_A4/page_rank_parallel --strategy 1 --nIterations 20 --inputFile /scratch/input_graphs/test_25M_50M
+Test case 2 exited with exit code : 0
+Evaluating Test case 2...
+Validation successful
+Using INT
+Your parallel execution time, T : 27.112573 seconds
+Expected parallel execution time, T_expected : 62.0 seconds
+Ideally, T should be equal to (or less than) T_expected
+Evaluation successful
+Evaluation script exited with exit code : 0

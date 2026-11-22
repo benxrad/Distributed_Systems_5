@@ -1,0 +1,10 @@
+World size : 4
+Communication strategy : 1
+rank, edges, triangle_count, communication_time
+1, 2, 2, 0.000062
+0, 1, 1, 0.000332
+2, 1, 1, 0.000330
+3, 2, 2, 0.000026
+Number of triangles : 6
+Number of unique triangles : 2
+Time taken (in seconds) : 0.00036
