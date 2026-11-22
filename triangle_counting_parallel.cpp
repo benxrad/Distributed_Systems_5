@@ -233,7 +233,7 @@ int main(int argc, char *argv[])
     communication_time = communication_timer.stop();
   }
 
-  // Each process reports its own statistics; only triangle counts are sent.
+  // Each process reports its own statistics----------> only triangle counts are sent.
   std::printf("%d, %ld, %ld, %.6f\n", world_rank, edge_count,
               triangle_count, communication_time);
   std::fflush(stdout);
