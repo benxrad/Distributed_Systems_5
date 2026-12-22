@@ -1,6 +1,6 @@
 # Distributed Systems #5: Distributed Triangle Counting & PageRank with MPI
 
-This project is the 5th series of the Parallel Programming/Distributed Systems problems I have been working on. you can find other Distributed Systems problems in similar repos.
+This project is the 5th series of the Parallel Programming/Distributed Systems problems I have been working on for CMPT431:Distributed Systems @ Simon Fraser University. you can find other Distributed Systems problems in similar repos.
 
 This project extends distributed graph processing by replacing basic point-to-point communication with collective MPI communication strategies (`MPI_Gather`, `MPI_Reduce`, and `MPI_Scatterv`) to implement **Triangle Counting** and **PageRank**.
 
