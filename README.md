@@ -1,6 +1,8 @@
 # Distributed Systems #5: Distributed Triangle Counting & PageRank with MPI
 
-This project is the 5th series of the Parallel Programming/Distributed Systems problems I have been working on for CMPT431:Distributed Systems @ Simon Fraser University. you can find other Distributed Systems problems in similar repos.
+The 5th series of the Parallel Programming/Distributed Systems problems I have been working on for CMPT431:Distributed Systems @ Simon Fraser University.
+
+This C++ parallel programming project upgrades distributed Triangle Counting and PageRank implementations from point-to-point MPI to collective communication strategies under Slurm. Each process builds its own graph representation and receives a contiguous vertex range via edge decomposition. Triangle Counting (triangle_counting_parallel) aggregates local counts using MPI_Gather (strategy 1) or MPI_Reduce with MPI_SUM (strategy 2). PageRank (page_rank_parallel) synchronizes vertex scores across iterations via MPI_Reduce plus MPI_Scatterv (strategy 1) or per-partition MPI_Reduce (strategy 2), supporting integer (USE_INT=1) and floating-point builds.
 
 This project extends distributed graph processing by replacing basic point-to-point communication with collective MPI communication strategies (`MPI_Gather`, `MPI_Reduce`, and `MPI_Scatterv`) to implement **Triangle Counting** and **PageRank**.
 
